@@ -18,7 +18,7 @@ article{border-top:1px solid var(--line);padding:1rem 0}
 .ur{direction:rtl;text-align:right}
 small{color:var(--accent)}
 article>a{display:inline-block;margin-right:1rem}
-[hidden]{display:none!important}#cse-web,#cse-fiqh{color-scheme:light}.gsc-control-cse{border-radius:4px}button[aria-pressed="true"]{background:var(--accent);color:var(--bg)}
+[hidden]{display:none!important}aside{position:fixed;top:0;right:0;bottom:0;width:min(24rem,90vw);overflow:auto;background:var(--card);border-left:1px solid var(--line);padding:1rem;z-index:5}#sel{position:fixed;right:1rem;bottom:1rem;z-index:4}iframe{width:100%;height:70vh;border:0}#cse-web,#cse-fiqh{color-scheme:light}.gsc-control-cse{border-radius:4px}button[aria-pressed="true"]{background:var(--accent);color:var(--bg)}
 details p{white-space:pre-wrap}summary{cursor:pointer;color:var(--accent)}
 #bible:not(:empty){background:var(--card);border:1px solid var(--line);padding:.5rem 1rem}
 </style></head><body>
@@ -45,7 +45,9 @@ details p{white-space:pre-wrap}summary{cursor:pointer;color:var(--accent)}
 <p id="status" aria-live="polite"></p>
 <div id="hits"></div>
 </main>
-<main id="fiqh" hidden><p><small>These open other websites and archives. Rulings differ between schools. For your own situation, ask a qualified scholar.</small></p><div id="cse-fiqh"><p><small>Search inside this page is not set up yet.</small></p></div><div id="shelf"></div></main>
+<main id="fiqh" hidden><p><small>These open other websites and archives. Rulings differ between schools. For your own situation, ask a qualified scholar.</small></p><form class="bar" id="aform"><input id="aq" type="search" placeholder="Search fiqh books" aria-label="Search fiqh books" required><button>Search books</button></form>
+<div id="reader"></div><div id="ares" aria-live="polite"></div>
+<div id="cse-fiqh"><p><small>Search inside this page is not set up yet.</small></p></div><div id="shelf"></div></main>
 <main id="web" hidden>
 <form class="bar" id="gform">
 <input id="gq" type="search" placeholder="Search Google" aria-label="Search Google" required>
@@ -60,6 +62,8 @@ details p{white-space:pre-wrap}summary{cursor:pointer;color:var(--accent)}
 <p class="bar"><button id="prev">Previous chapter</button><button id="next">Next chapter</button></p>
 <p><small>Text: fawazahmed0 quran-api and hadith-api; tafsir from spa5k tafsir_api. More collections at <a href="https://sunnah.com">Sunnah.com</a>. Check important passages against a printed, scholar-reviewed edition.</small></p>
 </main>
+<aside id="side" hidden><button id="close">Close</button><h2>Hindi translation</h2><p><small>Machine translation. Check it against the original.</small></p><div id="tr"></div></aside>
+<button id="sel" hidden>Translate to Hindi</button>
 <script>
 // Paste your Google Programmable Search engine ID between the quotes:
 const CX='32760854c39d146b4';
@@ -177,10 +181,9 @@ if(CX){
     d.dataset.gname=name;d.dataset.queryparametername=name;d.dataset.linktarget='_blank';
     document.getElementById(id).replaceChildren(d);
   }
-  document.getElementById('gform').hidden=true;
   const j=document.createElement('script');j.src='https://cse.google.com/cse.js?cx='+encodeURIComponent(CX);j.async=true;document.head.append(j);
 }
-const find=(t,q=t)=>[t+' (find copies)',archive(q)];
+const find=(t,q=t)=>[t,null,q];
 const SHELF={
 'Ashraf Ali Thanvi':[['Bahishti Zewar, Urdu (Rekhta)','https://www.rekhta.org/ebooks/detail/bahishti-zewar-maulana-ashraf-ali-thanvi-ebooks-5'],['Baheshti Gauhar, Urdu (Rekhta)','https://rekhta.org/ebooks/baheshti-gauhar-maulana-ashraf-ali-thanvi-ebooks'],find('Bahishti Zewar, English','Bahishti Zewar English'),find('Imdad-ul-Fatawa')],
 'Fatawa Alamgiri (Hindiyya)':[['Arabic print, Cairo 1865, one volume (NYU)','https://sites.dlib.nyu.edu/viewer/node/12603'],['About the work and its editions (Oxford)','https://fa.ames.ox.ac.uk/about'],['Shamela library (Arabic digital text)','https://shamela.ws'],find('Fatawa Alamgiri Urdu')],
@@ -192,7 +195,9 @@ const SHELF={
 'Fatwa websites':[['Darul Ifta Deoband','https://darulifta-deoband.com'],['IslamQA.org (by school)','https://islamqa.org'],['IslamQA.info','https://islamqa.info'],["Egypt's Dar al-Ifta",'https://www.dar-alifta.org'],['SeekersGuidance','https://seekersguidance.org']]};
 for(const [name,items] of Object.entries(SHELF)){
   const d=document.createElement('article'),h=document.createElement('h2'),u=document.createElement('ul');h.textContent=name;
-  items.forEach(([t,url])=>{const li=document.createElement('li');li.append(link(t,url));u.append(li)});
+  items.forEach(([t,url,q])=>{const li=document.createElement('li');
+    if(url)li.append(link(t,url));else{const x=document.createElement('button');x.textContent=t;x.onclick=()=>{$('aq').value=q;books(q)};li.append(x)}
+    u.append(li)});
   d.append(h,u);$('shelf').append(d)}
 $('scope').onchange=()=>{$('staf').hidden=$('scope').value!='taf';$('slang').hidden=$('scope').value=='taf'};
 const norm=x=>x.normalize('NFKD').replace(/[\u0300-\u036f\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]/g,'').replace(/\u0671/g,'\u0627').toLowerCase();
@@ -243,4 +248,57 @@ $('form').onsubmit=async e=>{
 };
 const [b,p,l]=location.hash.slice(1).split('/');
 setup(BOOKS[b]?b:'quran',p,l).catch(fail);
+
+// Fiqh books: search and read inside the page
+async function books(q){
+  $('ares').textContent='Searching…';$('reader').replaceChildren();
+  try{
+    const d=await (await fetch('https://archive.org/advancedsearch.php?q='+encodeURIComponent('('+q+') AND mediatype:texts')+'&fl[]=identifier&fl[]=title&rows=25&output=json')).json();
+    $('ares').replaceChildren(...d.response.docs.map(x=>{const p=document.createElement('p'),o=document.createElement('button');o.textContent='Read: '+x.title;
+      o.onclick=()=>{const f=document.createElement('iframe');f.src='https://archive.org/embed/'+encodeURIComponent(x.identifier);f.title=String(x.title);f.allowFullscreen=true;$('reader').replaceChildren(f,link('Original source','https://archive.org/details/'+x.identifier));$('reader').scrollIntoView()};
+      p.append(o);return p}));
+    if(!d.response.docs.length)$('ares').textContent='No books found. Try fewer words.';
+  }catch(e){$('ares').textContent='Book search failed. Please try again.'}
+}
+$('aform').onsubmit=e=>{e.preventDefault();books($('aq').value)};
+// Hindi translation in the side panel
+const lang=t=>/[\u0980-\u09ff]/.test(t)?'bn':/[ٹڈڑںھہے]/.test(t)?'ur':/[\u0600-\u06ff]/.test(t)?'ar':'en';
+async function hindi(text){
+  const from=lang(text);
+  if('Translator' in self)try{const tl=await Translator.create({sourceLanguage:from,targetLanguage:'hi'});return await tl.translate(text)}catch(e){}
+  let out='',part='';const parts=[];
+  for(const w of text.split(/\s+/)){if(new Blob([part+' '+w]).size>450){parts.push(part);part=w}else part+=' '+w}
+  parts.push(part);
+  for(const c of parts){const d=await (await fetch('https://api.mymemory.translated.net/get?langpair='+from+'|hi&q='+encodeURIComponent(c))).json();
+    if(d.responseStatus!=200)throw 0;out+=d.responseData.translatedText+' '}
+  return out;
+}
+async function show(list){
+  $('side').hidden=false;$('tr').replaceChildren();
+  for(const text of list){
+    const d=document.createElement('article'),a=document.createElement('p'),b=document.createElement('p');
+    a.textContent=text;a.dir='auto';b.textContent='अनुवाद हो रहा है…';d.append(a,b);$('tr').append(d);
+    try{b.textContent=await hindi(text)}catch(e){b.textContent='Translation failed or the free daily limit is used up.';break}
+  }
+}
+let picked='';
+document.addEventListener('selectionchange',()=>{const t=String(getSelection()).trim();if(t){picked=t;$('sel').textContent='Translate to Hindi';$('sel').hidden=false}});
+$('sel').onclick=()=>show([picked]);
+$('close').onclick=()=>$('side').hidden=true;
+const pageBtn=document.createElement('button');pageBtn.textContent='Translate page to Hindi';$('controls').append(pageBtn);
+pageBtn.onclick=()=>show([...$('out').querySelectorAll('article>p:not(.ar)')].slice(0,10).map(p=>p.textContent));
+// Word by word
+new MutationObserver(()=>{
+  if($('book').value!='quran')return;
+  for(const el of $('out').querySelectorAll('article:not([data-w])')){
+    el.dataset.w=1;const key=el.querySelector('small').textContent,o=document.createElement('button');o.textContent='Word by word';el.append(o);
+    o.onclick=async()=>{o.disabled=true;
+      try{const d=await (await fetch('https://api.quran.com/api/v4/verses/by_key/'+key+'?words=true&language=hi&word_fields=text_uthmani')).json();
+        const u=document.createElement('ul');u.dir='rtl';
+        d.verse.words.filter(w=>w.char_type_name=='word').forEach(w=>{const li=document.createElement('li');li.textContent=w.text_uthmani+' : '+w.translation.text;u.append(li)});
+        o.replaceWith(u);
+      }catch(e){o.disabled=false;o.textContent='Could not load. Tap to retry'}
+    };
+  }
+}).observe($('out'),{childList:true});
 </script></body></html>
