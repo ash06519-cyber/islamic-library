@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Islamic Library: Quran and Hadith</title>
+<meta name="description" content="Read the Quran in Arabic, Hindi, English and Urdu, and major hadith collections, verse by verse.">
+<link href="https://fonts.googleapis.com/css2?family=Amiri&family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f7f6;--fg:#12302d;--card:#fff;--line:#c5d8d4;--accent:#0b6b66}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1f24;--fg:#e2efec;--card:#132d33;--line:#28484e;--accent:#6fd0c4}}
+body{margin:0;background:var(--bg);color:var(--fg);font:1.05rem/1.7 Alegreya,"Noto Serif Devanagari",serif}
+header,main{max-width:46rem;margin:auto;padding:1rem}
+h1{margin:.2rem 0;color:var(--accent)}a{color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:.5rem}
+select,input,button{font:inherit;padding:.45rem;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--fg);max-width:100%}
+input{flex:1;min-width:10rem}
+article{border-top:1px solid var(--line);padding:1rem 0}
+.ar{font:1.6rem/2.3 Amiri,serif;text-align:right;direction:rtl}
+.ur{direction:rtl;text-align:right}
+small{color:var(--accent)}
+article>a{display:inline-block;margin-right:1rem}
+[hidden]{display:none!important}#cse-web,#cse-fiqh{color-scheme:light}.gsc-control-cse{border-radius:4px}button[aria-pressed="true"]{background:var(--accent);color:var(--bg)}
+details p{white-space:pre-wrap}summary{cursor:pointer;color:var(--accent)}
+#bible:not(:empty){background:var(--card);border:1px solid var(--line);padding:.5rem 1rem}
+</style></head><body>
+<header>
+<h1>Islamic Library</h1>
+<nav class="bar"><button id="tabRead" aria-pressed="true">Read</button><button id="tabSearch" aria-pressed="false">Search</button><button id="tabFiqh" aria-pressed="false">Fiqh and fatwa</button><button id="tabWeb" aria-pressed="false">Google</button></nav>
+<div class="bar" id="controls">
+<select id="book" aria-label="Book"></select>
+<select id="part" aria-label="Chapter"></select>
+<select id="lang" aria-label="Translation"></select>
+<select id="taf" aria-label="Tafsir (commentary)" hidden></select>
+<input id="find" type="search" placeholder="Search this chapter" aria-label="Search this chapter">
+</div>
+</header>
+<main id="search" hidden>
+<form class="bar" id="form">
+<input id="q" type="search" placeholder="Any word or phrase, in any language" aria-label="Search text">
+<select id="scope" aria-label="Search in"><option value="all">Quran and all hadith</option><option value="quran">Quran only</option><option value="hadith">Hadith only</option><option value="taf">One tafsir</option></select>
+<select id="slang" aria-label="Language"><option value="eng">English</option><option value="ara">العربية</option><option value="hin">हिन्दी (Quran only)</option><option value="urd">اردو</option><option value="ben">বাংলা (hadith only)</option></select>
+<select id="staf" aria-label="Tafsir to search" hidden></select>
+<button>Search</button>
+</form>
+<p><small>A first search downloads the books, which can use a lot of mobile data.</small></p>
+<p id="status" aria-live="polite"></p>
+<div id="hits"></div>
+</main>
+<main id="fiqh" hidden><p><small>These open other websites and archives. Rulings differ between schools. For your own situation, ask a qualified scholar.</small></p><div id="cse-fiqh"><p><small>Search inside this page is not set up yet.</small></p></div><div id="shelf"></div></main>
+<main id="web" hidden>
+<form class="bar" id="gform">
+<input id="gq" type="search" placeholder="Search Google" aria-label="Search Google" required>
+<select id="gsite" aria-label="Where to search"><option value="">Whole web</option><option value="site:quran.com">Quran.com</option><option value="site:sunnah.com">Sunnah.com</option><option value="site:darulifta-deoband.com">Darul Ifta Deoband</option><option value="site:islamqa.org">IslamQA.org</option><option value="site:archive.org">Internet Archive books</option></select>
+<button>Search Google</button>
+</form>
+<div id="cse-web"><p><small>Results open on Google in a new tab.</small></p></div>
+</main>
+<main id="read">
+<div id="bible"></div>
+<div id="out" aria-live="polite">Loading…</div>
+<p class="bar"><button id="prev">Previous chapter</button><button id="next">Next chapter</button></p>
+<p><small>Text: fawazahmed0 quran-api and hadith-api; tafsir from spa5k tafsir_api. More collections at <a href="https://sunnah.com">Sunnah.com</a>. Check important passages against a printed, scholar-reviewed edition.</small></p>
+</main>
+<script>
+// Paste your Google Programmable Search engine ID between the quotes:
+const CX='32760854c39d146b4';
+const Q='https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/',H='https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/';
+const BOOKS={quran:'Quran',bukhari:'Sahih al-Bukhari',muslim:'Sahih Muslim',abudawud:'Sunan Abu Dawud',tirmidhi:'Jami at-Tirmidhi',nasai:"Sunan an-Nasa'i",ibnmajah:'Sunan Ibn Majah',malik:'Muwatta Malik',nawawi:'40 Hadith Nawawi',qudsi:'40 Hadith Qudsi',dehlawi:'40 Hadith Dehlawi'};
+const QL={'hin-suhelfarooqkhan':'हिन्दी','eng-yusufaliorig':'English','urd-muhammadjunagar':'اردو'};
+const HL={eng:'English',urd:'اردو',ben:'বাংলা'};
+const NO={urd:['nawawi','qudsi','dehlawi'],ben:['qudsi','dehlawi']};
+const $=id=>document.getElementById(id),cache={};
+const get=u=>cache[u]||(cache[u]=fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{delete cache[u];throw e}));
+const opts=(el,list,val)=>{el.replaceChildren(...list.map(([v,t])=>new Option(t,v)));if(list.some(x=>x[0]==val))el.value=val};
+let rows=[],turn=0,tafs=new Map();
+const T='https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/';
+// surah, first verse, last verse, story, Bible passage
+const PAR=[[2,30,39,'Adam','Genesis 2-3'],[2,67,73,'The cow','Numbers 19; Deuteronomy 21:1-9'],[2,246,251,'Talut, Goliath and Dawud','1 Samuel 8-17'],[3,38,41,'Zakariya','Luke 1:5-25'],[3,42,51,'Maryam','Luke 1:26-38'],[5,27,31,'The two sons of Adam','Genesis 4:1-16'],[7,11,25,'Adam','Genesis 3'],[7,103,136,'Musa and Pharaoh','Exodus 5-12'],[7,148,154,'The golden calf','Exodus 32'],[11,25,49,'Nuh','Genesis 6-9'],[11,69,76,"Ibrahim's guests",'Genesis 18'],[11,77,83,'Lut','Genesis 19'],[12,4,101,'Yusuf','Genesis 37-45'],[15,57,77,'Lut','Genesis 19'],[19,2,15,'Zakariya and Yahya','Luke 1:5-25; Luke 1:57-80'],[19,16,34,'Maryam and Isa','Luke 1:26-38; Luke 2:1-20'],[20,9,36,'Musa at the fire','Exodus 3-4'],[20,115,123,'Adam','Genesis 3'],[21,83,84,'Ayyub','Job 1-2; Job 42'],[26,52,68,'Crossing the sea','Exodus 14'],[27,20,44,'Sulaiman and the queen of Saba','1 Kings 10:1-13'],[28,3,28,'Early life of Musa','Exodus 1-4'],[37,99,113,"Ibrahim's sacrifice",'Genesis 22:1-19'],[37,139,148,'Yunus','Jonah 1-4'],[38,21,26,'Dawud and the two disputants','2 Samuel 12:1-14'],[38,41,44,'Ayyub','Job 1-2; Job 42'],[71,1,28,'Nuh','Genesis 6-9']];
+function link(text,href){const a=document.createElement('a');a.textContent=text;a.href=href;a.target='_blank';a.rel='noopener';return a}
+const SN={bukhari:'bukhari',muslim:'muslim',abudawud:'abudawud',tirmidhi:'tirmidhi',nasai:'nasai',ibnmajah:'ibnmajah',nawawi:'nawawi40',qudsi:'qudsi40'};
+function source(b,n){
+  if(b=='quran')return link('Original source: Quran.com '+n,'https://quran.com/'+n.replace(':','/'));
+  if(SN[b])return link('Original source: Sunnah.com '+BOOKS[b],'https://sunnah.com/'+SN[b]+':'+n);
+  if(b=='malik')return link('Original source: Sunnah.com Muwatta Malik','https://sunnah.com/malik');
+  return link('Data source: hadith-api','https://github.com/fawazahmed0/hadith-api');
+}
+const bibleURL=(ref,l)=>'https://www.biblegateway.com/passage/?search='+encodeURIComponent(ref)+'&version='+(l.startsWith('hin')?'ERV-HI':'KJV');
+function bible(el,n,l){
+  const [c,v]=n.split(':').map(Number);
+  PAR.filter(x=>x[0]==c&&v>=x[1]&&v<=x[2]).forEach(x=>el.append(link('Bible parallel: '+x[4],bibleURL(x[4],l))));
+}
+function parallels(){
+  const b=$('book').value,p=+$('part').value,v=$('lang').value.startsWith('hin')?'ERV-HI':'KJV';
+  const list=b=='quran'?PAR.filter(x=>x[0]==p):[];
+  $('bible').replaceChildren(...list.map(([s,a,z,name,ref])=>{const d=document.createElement('p');
+    d.append(name+' ('+s+':'+a+'-'+z+'): ',link(ref,'https://www.biblegateway.com/passage/?search='+encodeURIComponent(ref)+'&version='+v));return d}));
+}
+async function tafsir(){
+  const t=turn,slug=$('taf').value,p=$('part').value;
+  tafs=new Map();draw();
+  if($('book').value!='quran'||!slug)return;
+  try{
+    const d=await get(T+slug+'/'+p+'.json');
+    if(t!=turn||slug!=$('taf').value)return;
+    tafs=new Map((d.ayahs||d).map(x=>[p+':'+x.ayah,x.text]));
+  }catch(e){if(t==turn)tafs=new Map(rows.map(r=>[r.n,'This tafsir could not be loaded for this surah.']))}
+  draw();
+}
+get(T+'editions.json').then(list=>{
+  list.sort((a,b)=>a.language_name.localeCompare(b.language_name)||a.name.localeCompare(b.name));
+  opts($('taf'),[['','No tafsir'],...list.map(e=>[e.slug,e.language_name+': '+e.name])]);
+  $('taf').hidden=$('book').value!='quran';
+  opts($('staf'),list.map(e=>[e.slug,e.language_name+': '+e.name]),'en-tafisr-ibn-kathir');
+}).catch(()=>{});
+
+async function setup(b,p,l){
+  const t=++turn;$('book').value=b;
+  const langs=b=='quran'?Object.entries(QL):Object.entries(HL).filter(([k])=>!(NO[k]||[]).includes(b));
+  opts($('lang'),langs,l);
+  let parts;
+  if(b=='quran')parts=(await get(Q+'info.json')).chapters.map(c=>[String(c.chapter),c.chapter+'. '+c.name]);
+  else parts=Object.entries((await get(H+'info.json'))[b].metadata.sections).filter(([,n])=>n).map(([k,n])=>[k,k+'. '+n]);
+  if(t!=turn)return;
+  opts($('part'),parts,p);
+  await load();
+}
+async function load(){
+  const t=++turn,b=$('book').value,p=$('part').value,l=$('lang').value;
+  history.replaceState(null,'','#'+[b,p,l].join('/'));
+  $('out').textContent='Loading…';rows=[];
+  $('taf').hidden=b!='quran'||!$('taf').options.length;parallels();
+  try{
+    let ar,tr;
+    if(b=='quran'){
+      [ar,tr]=await Promise.all(['ara-quranuthmanihaf',l].map(e=>get(Q+'editions/'+e+'/'+p+'.json').then(d=>d.chapter.map(v=>[p+':'+v.verse,v.text]))));
+    }else{
+      [ar,tr]=await Promise.all(['ara',l].map(e=>get(H+'editions/'+e+'-'+b+'/sections/'+p+'.json').then(d=>d.hadiths.map(h=>[String(h.hadithnumber),h.text]))));
+    }
+    if(t!=turn)return;
+    const m=new Map(tr);
+    rows=ar.map(([n,a])=>({n,a,t:m.get(n)||'Translation not available for this entry.'}));
+    await tafsir();
+  }catch(e){if(t==turn)$('out').textContent='Could not load this chapter. Check your connection and select it again.'}
+}
+function draw(){
+  const q=$('find').value.toLowerCase(),l=$('lang').value;
+  const found=rows.filter(r=>(r.n+' '+r.a+' '+r.t).toLowerCase().includes(q));
+  $('out').replaceChildren(...found.map(r=>{
+    const el=document.createElement('article');
+    [['small',r.n,''],['p',r.a,'ar'],['p',r.t,l.startsWith('urd')?'ur':'']].forEach(([tag,text,c])=>{
+      const x=document.createElement(tag);x.textContent=text;x.className=c;el.append(x)});
+    el.append(source($('book').value,r.n));
+    if($('book').value=='quran')bible(el,r.n,l);
+    if(tafs.has(r.n)){const d=document.createElement('details'),s=document.createElement('summary'),x=document.createElement('p');
+      s.textContent='Tafsir';d.append(link('Tafsir source file',T+$('taf').value+'/'+$('part').value+'.json'));x.textContent=tafs.get(r.n).replace(/<[^>]+>/g,'');x.dir='auto';d.append(s,x);el.append(d)}
+    return el}));
+  if(!found.length)$('out').textContent='Nothing matches in this chapter.';
+}
+const fail=()=>$('out').textContent='Could not load the library. Check your connection and reload.';
+opts($('book'),Object.entries(BOOKS));
+$('book').onchange=()=>setup($('book').value,null,$('lang').value).catch(fail);
+$('part').onchange=$('lang').onchange=load;
+$('find').oninput=draw;
+$('taf').onchange=tafsir;
+for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{const s=$('part'),i=s.selectedIndex+d;if(i>=0&&i<s.length){s.selectedIndex=i;load();scrollTo(0,0)}};
+const TABS={read:'tabRead',search:'tabSearch',fiqh:'tabFiqh',web:'tabWeb'};
+function tab(name){
+  for(const [id,btn] of Object.entries(TABS)){$(id).hidden=id!=name;$(btn).setAttribute('aria-pressed',id==name)}
+  $('controls').hidden=name!='read';
+}
+for(const [id,btn] of Object.entries(TABS))$(btn).onclick=()=>tab(id);
+const google=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+const archive=q=>'https://archive.org/search?query='+encodeURIComponent(q);
+$('gform').onsubmit=e=>{e.preventDefault();window.open(google($('gq').value+' '+$('gsite').value),'_blank','noopener')};
+if(CX){
+  for(const [id,name] of [['cse-web','web'],['cse-fiqh','fiqh']]){
+    const d=document.createElement('div');d.className='gcse-search';
+    d.dataset.gname=name;d.dataset.queryparametername=name;d.dataset.linktarget='_blank';
+    document.getElementById(id).replaceChildren(d);
+  }
+  document.getElementById('gform').hidden=true;
+  const j=document.createElement('script');j.src='https://cse.google.com/cse.js?cx='+encodeURIComponent(CX);j.async=true;document.head.append(j);
+}
+const find=(t,q=t)=>[t+' (find copies)',archive(q)];
+const SHELF={
+'Ashraf Ali Thanvi':[['Bahishti Zewar, Urdu (Rekhta)','https://www.rekhta.org/ebooks/detail/bahishti-zewar-maulana-ashraf-ali-thanvi-ebooks-5'],['Baheshti Gauhar, Urdu (Rekhta)','https://rekhta.org/ebooks/baheshti-gauhar-maulana-ashraf-ali-thanvi-ebooks'],find('Bahishti Zewar, English','Bahishti Zewar English'),find('Imdad-ul-Fatawa')],
+'Fatawa Alamgiri (Hindiyya)':[['Arabic print, Cairo 1865, one volume (NYU)','https://sites.dlib.nyu.edu/viewer/node/12603'],['About the work and its editions (Oxford)','https://fa.ames.ox.ac.uk/about'],['Shamela library (Arabic digital text)','https://shamela.ws'],find('Fatawa Alamgiri Urdu')],
+'Hanafi school':[find('Al-Hidayah'),find('Radd al-Muhtar')],
+'Maliki school':[find('Al-Mudawwana'),find('Risala of Ibn Abi Zayd','Risala Ibn Abi Zayd')],
+"Shafi'i school":[find('Al-Umm','Kitab al-Umm Shafii'),find('Minhaj al-Talibin')],
+'Hanbali school':[find('Al-Mughni','Al-Mughni Ibn Qudama'),find('Zad al-Mustaqni')],
+'Ijma and usul al-fiqh':[find('Al-Ijma of Ibn al-Mundhir','Ibn al-Mundhir al-Ijma'),find('Al-Risala of al-Shafii','Shafii Risala usul'),find('Bidayat al-Mujtahid','Bidayat al-Mujtahid')],
+'Fatwa websites':[['Darul Ifta Deoband','https://darulifta-deoband.com'],['IslamQA.org (by school)','https://islamqa.org'],['IslamQA.info','https://islamqa.info'],["Egypt's Dar al-Ifta",'https://www.dar-alifta.org'],['SeekersGuidance','https://seekersguidance.org']]};
+for(const [name,items] of Object.entries(SHELF)){
+  const d=document.createElement('article'),h=document.createElement('h2'),u=document.createElement('ul');h.textContent=name;
+  items.forEach(([t,url])=>{const li=document.createElement('li');li.append(link(t,url));u.append(li)});
+  d.append(h,u);$('shelf').append(d)}
+$('scope').onchange=()=>{$('staf').hidden=$('scope').value!='taf';$('slang').hidden=$('scope').value=='taf'};
+const norm=x=>x.normalize('NFKD').replace(/[\u0300-\u036f\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]/g,'').replace(/\u0671/g,'\u0627').toLowerCase();
+const QS={eng:'eng-yusufaliorig',ara:'ara-quransimple',hin:'hin-suhelfarooqkhan',urd:'urd-muhammadjunagar'};
+let run=0;
+function hit(label,text,b,p,l,slug){
+  const el=document.createElement('article'),h=document.createElement('small'),x=document.createElement('p'),o=document.createElement('button');
+  h.textContent=label;x.textContent=text.length>600?text.slice(0,600)+'…':text;x.dir='auto';o.textContent='Open chapter';
+  o.onclick=async()=>{tab('read');$('find').value='';if(slug)$('taf').value=slug;
+    await setup(b,String(p),l).catch(fail)};
+  el.append(h,x,o,document.createElement('br'));
+  const n=label.split(' ').pop();
+  if(slug){el.append(link('Tafsir source file',T+slug+'/'+p+'.json'),document.createElement('br'))}
+  el.append(source(b,n));
+  if(b=='quran'){el.append(document.createElement('br'));bible(el,n,l)}
+  return el;
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const t=++run,q=norm($('q').value.trim()),sc=$('scope').value,l=$('slang').value;
+  $('hits').replaceChildren();
+  if(!q){$('status').textContent='Type something to search for.';return}
+  let count=0,failed=0;
+  const ALIAS={Adam:'आदम',Nuh:'Noah नूह',Lut:'Lot लूत',Yusuf:'Joseph यूसुफ़',Musa:'Moses मूसा',Maryam:'Mary मरयम',Isa:'Jesus ईसा',Ibrahim:'Abraham इब्राहीम',Dawud:'David दाऊद',Sulaiman:'Solomon सुलैमान',Ayyub:'Job अय्यूब',Yunus:'Jonah यूनुस',Zakariya:'Zechariah',Yahya:'John',Talut:'Saul',Goliath:'Jalut'};
+  PAR.filter(x=>norm([x[3],x[4],...Object.keys(ALIAS).filter(k=>x[3].includes(k)).map(k=>ALIAS[k])].join(' ')).includes(q)).forEach(x=>{
+    const d=document.createElement('p');
+    d.append('Story: '+x[3]+' · ',link('Quran '+x[0]+':'+x[1]+'-'+x[2],'https://quran.com/'+x[0]+'/'+x[1]+'-'+x[2]),' · ',link('Bible '+x[4],bibleURL(x[4],l)));
+    $('hits').append(d)});
+  const add=(label,text,...to)=>{if(norm(label+' '+text).includes(q)&&++count<=200)$('hits').append(hit(label,text,...to))};
+  const step=async(name,fn)=>{if(t!=run)return;$('status').textContent='Searching '+name+'… '+count+' found';try{await fn()}catch(e){failed++}};
+  if((sc=='all'||sc=='quran')&&QS[l])await step('Quran',async()=>{
+    const d=await get(Q+'editions/'+QS[l]+'.min.json');if(t!=run)return;
+    d.quran.forEach(v=>add('Quran '+v.chapter+':'+v.verse,v.text,'quran',v.chapter,l=='ara'?'eng-yusufaliorig':QS[l]))});
+  if(sc=='all'||sc=='hadith')for(const b of Object.keys(BOOKS).slice(1)){
+    if(l=='hin'||(NO[l]||[]).includes(b))continue;
+    await step(BOOKS[b],async()=>{
+      const d=await get(H+'editions/'+l+'-'+b+'.min.json');if(t!=run)return;
+      d.hadiths.forEach(h=>add(BOOKS[b]+' '+h.hadithnumber,h.text,b,h.reference.book,l=='ara'?'eng':l))});
+  }
+  if(sc=='taf'){
+    const slug=$('staf').value;
+    if(!slug){$('status').textContent='The tafsir list has not loaded. Reload the page and try again.';return}
+    for(let i=1;i<=114&&t==run;i+=6)await step('tafsir, surah '+i+' of 114',()=>Promise.all([...Array(Math.min(6,115-i))].map((_,k)=>get(T+slug+'/'+(i+k)+'.json').then(d=>{
+      if(t==run)(d.ayahs||d).forEach(x=>add('Tafsir on '+(i+k)+':'+x.ayah,x.text.replace(/<[^>]+>/g,''),'quran',i+k,'eng-yusufaliorig',slug))}).catch(()=>{failed++}))));
+  }
+  if(t!=run)return;
+  $('status').textContent=(count?count+' found'+(count>200?', showing the first 200':''):($('hits').children.length?'Matching stories are listed below.':'Nothing found. Check that the language matches what you typed'))+(failed?'. Some files could not be loaded.':'.');
+};
+const [b,p,l]=location.hash.slice(1).split('/');
+setup(BOOKS[b]?b:'quran',p,l).catch(fail);
+</script></body></html>
